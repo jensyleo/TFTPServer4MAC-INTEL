@@ -153,7 +153,12 @@ struct DetectingTransfersPanel: View {
     var body: some View {
         if !transfers.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Detecting \(transfers.count) transfer\(transfers.count == 1 ? "" : "s")…", systemImage: "arrow.up.arrow.down.circle")
+                Label(
+                    allTransfersFinished
+                        ? "\(transfers.count) request\(transfers.count == 1 ? "" : "s") without a transfer"
+                        : "Detecting \(transfers.count) transfer\(transfers.count == 1 ? "" : "s")…",
+                    systemImage: "arrow.up.arrow.down.circle"
+                )
                     .font(.caption.weight(.medium))
 
                 // Mismo bug real que en `ActiveTransfersPanel` (ver su

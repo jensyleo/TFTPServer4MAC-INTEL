@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.2.0] - 2026-12-01
+
+Ported from the base (Apple Silicon) version's v1.2.0.
+
+### Added
+
+- Log Viewer: "Copy" and "Export…" buttons to copy the log to the clipboard or save it as a text file.
+
+### Fixed
+
+- A request that failed instantly (a file that does not exist, or one that exists but is not readable by everyone, which `tftpd` refuses to serve) was shown as "Transfer completed", or on this build's target OS (macOS 13 Ventura) not shown at all: that `tftpd` logs the refusal as `read/write request for <path>: File not found` or `Access violation`, a line the parser ignored. Those requests are now recorded as failed with the reason, in the transfer history and in the panel (which says "N requests without a transfer").
+- **Intel-only:** a tiny upload that finished before the first byte sample was recorded as a *download* in the history, because the fallback "the target file already existed, so it's a download" is always wrong for uploads — this `tftpd` only accepts uploads to a file that already exists. On this build's target OS the log line itself says `read request` or `write request`, so the direction is now taken from it as soon as the request is accepted (the transfer lands in the right panel immediately, with no "Detecting" phase), and a tiny upload's size is read from the file on disk instead of showing "Zero KB". The base version's Tahoe-format log has no read/write information, so it still relies on the old fallback and can misclassify the same case.
+- **Intel-only:** a rejected request's client IP could be lost because the capture line is written a few milliseconds after the log line and rejected requests were only matched once; matching is now retried for about a second before the request is added to the history.
+- A client's IP address could be attached to the wrong transfer when a request failed instantly, because addresses were matched to transfers by arrival order. They are now matched by timestamp proximity. Duplicate captures of the same packet are only collapsed when they arrive within 5 ms, so two identical back-to-back requests are no longer merged.
+- The Log Viewer no longer shows the two header lines printed by `log stream` as if they were `tftpd` entries.
+
+### Not ported
+
+- The base's CodeQL workflow (`.github/workflows/codeql.yml`): this repository already runs CodeQL through GitHub's default setup, which analyses Swift without errors, and a second configuration would duplicate it.
+
 ## [1.1.0] - 2026-11-16
 
 Ported from the base (Apple Silicon) version's v1.1.0.

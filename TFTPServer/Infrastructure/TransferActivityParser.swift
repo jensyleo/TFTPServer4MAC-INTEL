@@ -8,6 +8,13 @@ import Foundation
 
 enum TransferEvent {
     case filenameDetected(pid: Int32, filename: String)
+    /// Formato de Ventura: la propia línea dice si la petición aceptada es
+    /// lectura o escritura — `AppState` ya no tiene que deducir la dirección.
+    case requestAccepted(pid: Int32, filename: String, isWrite: Bool)
+    /// Formato de Ventura: `tftpd` rechazó la petición al instante
+    /// (`File not found` o `Access violation`) — no hay ninguna transferencia
+    /// que seguir, solo registrar que la petición falló y por qué.
+    case requestRejected(pid: Int32, filename: String, isWrite: Bool, reason: String)
 }
 
 /// Interpreta las líneas de debug del `tftpd` real (activado con `-l -d`,
@@ -45,7 +52,8 @@ enum TransferEvent {
 /// diferenciar cuál de varios procesos `tftpd` corresponde a cuál archivo.
 enum TransferActivityParser {
     nonisolated(unsafe) private static let tahoeFilenamePattern = /tftpd\[(\d+):[^\]]*\].*Filename: '(.+)'/
-    nonisolated(unsafe) private static let venturaRequestPattern = /tftpd\[(\d+):[^\]]*\].*(?:read|write) request for (.+): success/
+    nonisolated(unsafe) private static let venturaRequestPattern = /tftpd\[(\d+):[^\]]*\].*(read|write) request for (.+): success/
+    nonisolated(unsafe) private static let venturaRejectedPattern = /tftpd\[(\d+):[^\]]*\].*(read|write) request for (.+): (File not found|Access violation)/
 
     /// Bug real encontrado en vivo (2026-09-08): el motor nativo de `Regex`
     /// de Swift no es barato — con `tftpd -d` generando mucho volumen de
@@ -66,9 +74,13 @@ enum TransferActivityParser {
             // (post directory-search), no el nombre relativo que pidió el
             // cliente — se usa solo el último componente para que
             // `AppState` la trate igual que el nombre relativo de Tahoe.
-            let absolutePath = String(match.2)
+            let absolutePath = String(match.3)
             let filename = (absolutePath as NSString).lastPathComponent
-            return .filenameDetected(pid: pid, filename: filename)
+            return .requestAccepted(pid: pid, filename: filename, isWrite: match.2 == "write")
+        }
+        if line.contains("request for"), let match = line.firstMatch(of: venturaRejectedPattern), let pid = Int32(match.1) {
+            let filename = (String(match.3) as NSString).lastPathComponent
+            return .requestRejected(pid: pid, filename: filename, isWrite: match.2 == "write", reason: String(match.4))
         }
         return nil
     }
